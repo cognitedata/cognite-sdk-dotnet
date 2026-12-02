@@ -24,8 +24,8 @@ namespace CogniteSdk.Resources.Alpha
         }
 
         /// <summary>
-        /// Register the tasks, emitted views, merge mode, mappings and bindings for an integration,
-        /// replacing its live CDF writer config. This should be called when the extractor starts.
+        /// Register the extractor identity, merge mode and mappings for an integration, replacing its live
+        /// CDF writer config. This should be called when the extractor starts.
         /// </summary>
         /// <param name="request">Config to register</param>
         /// <param name="token">Optional cancellation token</param>

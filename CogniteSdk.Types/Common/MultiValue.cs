@@ -100,16 +100,9 @@ namespace CogniteSdk
             /// <summary>
             /// Initialize new double value.
             /// </summary>
-            /// <param name="value">The value to set. Must be finite.</param>
-            /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="value"/> is NaN or infinity, which JSON cannot represent.</exception>
+            /// <param name="value">The value to set. NaN and infinity are allowed, and are serialized as null.</param>
             public Double(double value)
             {
-                if (double.IsNaN(value) || double.IsInfinity(value))
-                {
-                    throw new System.ArgumentOutOfRangeException(nameof(value), value,
-                        "NaN and infinity cannot be sent to CDF, because JSON cannot represent them. Use a finite number or a string value.");
-                }
-
                 Type = MultiValueType.DOUBLE;
                 Value = value;
             }

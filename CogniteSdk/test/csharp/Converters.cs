@@ -24,6 +24,16 @@ namespace Test.CSharp
             Assert.Equal("null", json);
         }
 
+        [Theory]
+        [InlineData(double.NaN)]
+        [InlineData(double.PositiveInfinity)]
+        [InlineData(double.NegativeInfinity)]
+        public void TestWriteNonFiniteDoubleAsNull(double value)
+        {
+            var json = JsonSerializer.Serialize(MultiValue.Create(value), Oryx.Cognite.Common.jsonOptions);
+            Assert.Equal("null", json);
+        }
+
         [Fact]
         public void TestWriteAndReadMixedArrayWithNulls()
         {
