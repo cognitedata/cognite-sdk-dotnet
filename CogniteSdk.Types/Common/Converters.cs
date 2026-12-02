@@ -63,7 +63,15 @@ namespace CogniteSdk
                     writer.WriteStringValue(s.Value);
                     break;
                 case MultiValue.Double d:
-                    writer.WriteNumberValue(d.Value);
+                    // JSON cannot represent NaN or infinity. CDF accepts null in datapoints, so they are sent as null.
+                    if (double.IsNaN(d.Value) || double.IsInfinity(d.Value))
+                    {
+                        writer.WriteNullValue();
+                    }
+                    else
+                    {
+                        writer.WriteNumberValue(d.Value);
+                    }
                     break;
                 case MultiValue.Long l:
                     writer.WriteNumberValue(l.Value);
@@ -256,5 +264,4 @@ namespace CogniteSdk
             }
         }
     }
-
 }

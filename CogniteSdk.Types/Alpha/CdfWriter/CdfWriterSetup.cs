@@ -9,8 +9,9 @@ using System.Collections.Generic;
 namespace CogniteSdk.Alpha
 {
     /// <summary>
-    /// Request to register an integration's tasks, emitted views, merge mode, mappings and bindings
-    /// with the CDF writer. Fully replaces the live config for the integration.
+    /// Request to register an extractor's identity, merge mode and mappings with the CDF writer.
+    /// Fully replaces the live config for the integration. Task names, the resources each task writes,
+    /// task groups and input views are owned by the online registry, not by this request.
     /// </summary>
     public class CdfWriterSetupRequest
     {
@@ -19,15 +20,6 @@ namespace CogniteSdk.Alpha
         /// </summary>
         public CdfWriterSetupRequest()
         {
-        }
-
-        /// <summary>
-        /// Creates a setup request with the given emitted views. The dictionary is copied.
-        /// </summary>
-        /// <param name="emittedViews">Map from emitted resource to the view its upsert items are shaped for</param>
-        public CdfWriterSetupRequest(Dictionary<string, CdfWriterViewReference>? emittedViews)
-        {
-            EmittedViews = emittedViews is null ? null : new Dictionary<string, CdfWriterViewReference>(emittedViews);
         }
 
         /// <summary>
@@ -48,70 +40,15 @@ namespace CogniteSdk.Alpha
         /// </summary>
         public string? Merge { get; set; }
         /// <summary>
-        /// The extractor's integration tasks and the resources each one emits.
-        /// </summary>
-        public IEnumerable<CdfWriterTaskDeclaration>? Tasks { get; set; }
-        /// <summary>
-        /// Map from emitted resource, for example "CogniteTimeseries", to the view its upsert items are shaped for.
-        /// </summary>
-        public Dictionary<string, CdfWriterViewReference>? EmittedViews { get; private set; }
-
-        /// <summary>
-        /// Adds the view that the upsert items for an emitted resource are shaped for.
-        /// </summary>
-        /// <param name="resource">Emitted resource, for example "CogniteTimeseries"</param>
-        /// <param name="view">View to shape the upsert items for</param>
-        /// <exception cref="ArgumentNullException"><paramref name="resource"/> or <paramref name="view"/> is null</exception>
-        public void AddEmittedView(string resource, CdfWriterViewReference view)
-        {
-            if (resource is null) throw new ArgumentNullException(nameof(resource));
-            if (view is null) throw new ArgumentNullException(nameof(view));
-            EmittedViews ??= new Dictionary<string, CdfWriterViewReference>();
-            EmittedViews[resource] = view;
-        }
-
-        /// <summary>
-        /// Mapping definitions. External IDs must be unique within the request.
+        /// Mapping definitions. External IDs must be unique within the request. Resource labels, for example
+        /// "CogniteTimeseries", are owned by the extractor.
         /// </summary>
         public IEnumerable<CdfWriterMapping>? Mappings { get; set; }
         /// <summary>
-        /// Bindings attaching tasks to mappings.
+        /// Bindings attaching registry task groups to mappings in the same request. The group is named by its
+        /// registry ID, not by its tasks.
         /// </summary>
         public IEnumerable<CdfWriterBinding>? Bindings { get; set; }
-    }
-
-    /// <summary>
-    /// An integration task and the resources it emits.
-    /// </summary>
-    public class CdfWriterTaskDeclaration
-    {
-        /// <summary>
-        /// The integration task name, verbatim.
-        /// </summary>
-        public string? Name { get; set; }
-        /// <summary>
-        /// Emitted resources, for example "CogniteTimeseries" or "edges".
-        /// </summary>
-        public IEnumerable<string>? Resources { get; set; }
-    }
-
-    /// <summary>
-    /// Reference to a data modeling view.
-    /// </summary>
-    public class CdfWriterViewReference
-    {
-        /// <summary>
-        /// Space of the view.
-        /// </summary>
-        public string? Space { get; set; }
-        /// <summary>
-        /// External ID of the view.
-        /// </summary>
-        public string? ExternalId { get; set; }
-        /// <summary>
-        /// Version of the view.
-        /// </summary>
-        public string? Version { get; set; }
     }
 
     /// <summary>
@@ -230,14 +167,20 @@ namespace CogniteSdk.Alpha
     }
 
     /// <summary>
-    /// A binding attaching tasks to a mapping.
+    /// A binding attaching a registry task group, or a single registry task, to a mapping. Set exactly one of
+    /// <see cref="TaskGroupId"/> or <see cref="TaskId"/>. To bind several tasks, add one binding per task.
     /// </summary>
     public class CdfWriterBinding
     {
         /// <summary>
-        /// Integration task names. Explicit, no wildcards.
+        /// ID of a task group in the online registry. The group is bound as a whole, so its tasks cannot be bound
+        /// separately to other mappings.
         /// </summary>
-        public IEnumerable<string>? TaskIds { get; set; }
+        public string? TaskGroupId { get; set; }
+        /// <summary>
+        /// Name of one registry task, verbatim. No wildcards.
+        /// </summary>
+        public string? TaskId { get; set; }
         /// <summary>
         /// External ID of a mapping in the same request.
         /// </summary>

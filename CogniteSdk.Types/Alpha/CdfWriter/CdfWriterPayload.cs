@@ -49,7 +49,7 @@ namespace CogniteSdk.Alpha
         }
 
         /// <summary>
-        /// Name of a task declared in <see cref="CdfWriterSetupRequest.Tasks"/>.
+        /// Name of a task, as defined by the online registry.
         /// </summary>
         public string? TaskId { get; set; }
         /// <summary>
@@ -146,7 +146,7 @@ namespace CogniteSdk.Alpha
         /// <summary>
         /// Value, matching the containing item's type: a double for numeric, a string for string,
         /// and a long for state. Always serialized, a missing or <see cref="MultiValue.Null"/> value is sent as null,
-        /// which requires a status that permits missing values.
+        /// which requires a status that permits missing values. NaN and infinity are also sent as null.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
         public MultiValue? Value { get; set; }

@@ -52,17 +52,14 @@ namespace Test.CSharp.Alpha
                 ExtractorType = "cognite-opcua",
                 ExtractorVersion = "1.0.0",
                 Merge = "preserve",
-                Tasks = new[]
-                {
-                    new CdfWriterTaskDeclaration { Name = "Browse", Resources = new[] { "CogniteTimeseries", "CogniteSourceSystem" } },
-                },
                 Mappings = new[] { mapping },
                 Bindings = new[]
                 {
-                    new CdfWriterBinding { TaskIds = new[] { "Browse" }, MappingId = "fba8cb22-e44a-4ee1-9282-57ce84f23d7c" },
+                    new CdfWriterBinding { TaskGroupId = "timeseries-write-path", MappingId = "fba8cb22-e44a-4ee1-9282-57ce84f23d7c" },
+                    new CdfWriterBinding { TaskId = "Browse DB Hierarchy", MappingId = "c41f6d0e-93a2-4b7c-8e15-2f6a0b9d7c38" },
+                    new CdfWriterBinding { TaskId = "Stream DB data to CDF", MappingId = "c41f6d0e-93a2-4b7c-8e15-2f6a0b9d7c38" },
                 },
             };
-            request.AddEmittedView("CogniteTimeseries", new CdfWriterViewReference { Space = "cdf_cdm", ExternalId = "CogniteTimeSeries", Version = "v1" });
 
             var json = JsonSerializer.Serialize(request, _jsonOptions);
             var expected = JsonNode.Parse("""
@@ -71,10 +68,6 @@ namespace Test.CSharp.Alpha
                     "extractorType": "cognite-opcua",
                     "extractorVersion": "1.0.0",
                     "merge": "preserve",
-                    "tasks": [{ "name": "Browse", "resources": ["CogniteTimeseries", "CogniteSourceSystem"] }],
-                    "emittedViews": {
-                        "CogniteTimeseries": { "space": "cdf_cdm", "externalId": "CogniteTimeSeries", "version": "v1" }
-                    },
                     "mappings": [{
                         "externalId": "fba8cb22-e44a-4ee1-9282-57ce84f23d7c",
                         "name": "Norway",
@@ -94,7 +87,11 @@ namespace Test.CSharp.Alpha
                             }
                         }
                     }],
-                    "bindings": [{ "taskIds": ["Browse"], "mappingId": "fba8cb22-e44a-4ee1-9282-57ce84f23d7c" }]
+                    "bindings": [
+                        { "taskGroupId": "timeseries-write-path", "mappingId": "fba8cb22-e44a-4ee1-9282-57ce84f23d7c" },
+                        { "taskId": "Browse DB Hierarchy", "mappingId": "c41f6d0e-93a2-4b7c-8e15-2f6a0b9d7c38" },
+                        { "taskId": "Stream DB data to CDF", "mappingId": "c41f6d0e-93a2-4b7c-8e15-2f6a0b9d7c38" }
+                    ]
                 }
                 """);
             Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(json)), json);
@@ -188,11 +185,12 @@ namespace Test.CSharp.Alpha
         [InlineData(double.NaN)]
         [InlineData(double.PositiveInfinity)]
         [InlineData(double.NegativeInfinity)]
-        public void TestNonFiniteDoubleIsRejectedWithClearMessage(double value)
+        public void TestNonFiniteDoubleIsSerializedAsNull(double value)
         {
-            var ex = Assert.Throws<ArgumentOutOfRangeException>(() => MultiValue.Create(value));
-            Assert.Equal("value", ex.ParamName);
-            Assert.Contains("NaN and infinity cannot be sent to CDF", ex.Message);
+            var item = new CdfWriterDatapoint { Timestamp = 1000, Value = MultiValue.Create(value) };
+            var json = JsonSerializer.Serialize(item, _jsonOptions);
+            var node = JsonNode.Parse(json)!.AsObject();
+            Assert.Null(node["value"]);
         }
 
         [Fact]
@@ -338,12 +336,6 @@ namespace Test.CSharp.Alpha
         [Fact]
         public void TestAddMethodsRejectNullArguments()
         {
-            var setup = new CdfWriterSetupRequest();
-            var view = Assert.Throws<ArgumentNullException>(() => setup.AddEmittedView(null!, new CdfWriterViewReference()));
-            Assert.Equal("resource", view.ParamName);
-            var viewArg = Assert.Throws<ArgumentNullException>(() => setup.AddEmittedView("CogniteTimeseries", null!));
-            Assert.Equal("view", viewArg.ParamName);
-
             var mapping = new CdfWriterMapping();
             var resource = Assert.Throws<ArgumentNullException>(() => mapping.AddResource(null!, new CdfWriterMappingResource()));
             Assert.Equal("resource", resource.ParamName);
@@ -357,7 +349,6 @@ namespace Test.CSharp.Alpha
             Assert.Equal("operations", operations.ParamName);
 
             // Failed calls must not create the collections.
-            Assert.Null(setup.EmittedViews);
             Assert.Null(mapping.Resources);
             Assert.Null(task.Resources);
         }
@@ -365,11 +356,6 @@ namespace Test.CSharp.Alpha
         [Fact]
         public void TestAddMethodsCreateCollectionsOnFirstUse()
         {
-            var setup = new CdfWriterSetupRequest();
-            Assert.Null(setup.EmittedViews);
-            setup.AddEmittedView("CogniteTimeseries", new CdfWriterViewReference { Space = "cdf_cdm", ExternalId = "CogniteTimeSeries", Version = "v1" });
-            Assert.Equal("CogniteTimeSeries", setup.EmittedViews!["CogniteTimeseries"].ExternalId);
-
             var mapping = new CdfWriterMapping();
             Assert.Null(mapping.Resources);
             mapping.AddResource("CogniteTimeseries", new CdfWriterMappingResource { Properties = "input" });
@@ -384,14 +370,6 @@ namespace Test.CSharp.Alpha
         [Fact]
         public void TestConstructorsCopyDictionaries()
         {
-            var views = new Dictionary<string, CdfWriterViewReference>
-            {
-                ["CogniteTimeseries"] = new CdfWriterViewReference { Space = "cdf_cdm", ExternalId = "CogniteTimeSeries", Version = "v1" },
-            };
-            var setup = new CdfWriterSetupRequest(views);
-            views.Clear();
-            Assert.Single(setup.EmittedViews!);
-
             var resources = new Dictionary<string, CdfWriterMappingResource> { ["CogniteTimeseries"] = new CdfWriterMappingResource() };
             var mapping = new CdfWriterMapping(resources);
             resources.Clear();
@@ -407,11 +385,8 @@ namespace Test.CSharp.Alpha
         public void TestUnsetCollectionsAreOmittedFromJson()
         {
             var setup = JsonNode.Parse(JsonSerializer.Serialize(new CdfWriterSetupRequest { IntegrationId = "my-integration" }, _jsonOptions))!.AsObject();
-            Assert.False(setup.ContainsKey("emittedViews"));
             Assert.False(setup.ContainsKey("mappings"));
-
-            var fromNullCtor = JsonNode.Parse(JsonSerializer.Serialize(new CdfWriterSetupRequest(null), _jsonOptions))!.AsObject();
-            Assert.False(fromNullCtor.ContainsKey("emittedViews"));
+            Assert.False(setup.ContainsKey("bindings"));
 
             var mapping = JsonNode.Parse(JsonSerializer.Serialize(new CdfWriterMapping { ExternalId = "m" }, _jsonOptions))!.AsObject();
             Assert.False(mapping.ContainsKey("resources"));
