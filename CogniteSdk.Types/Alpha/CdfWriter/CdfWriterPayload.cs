@@ -22,6 +22,11 @@ namespace CogniteSdk.Alpha
         /// </summary>
         public string? IntegrationId { get; set; }
         /// <summary>
+        /// The config revision the extractor is writing under, which is the <see cref="CdfWriterSetupResponse.Version"/>
+        /// returned by setup. Required by the CDF writer, and omitted from the request if null.
+        /// </summary>
+        public int? Version { get; set; }
+        /// <summary>
         /// One entry per task. Task IDs must be unique within the request.
         /// </summary>
         public IEnumerable<CdfWriterTaskData>? Data { get; set; }
