@@ -143,6 +143,7 @@ namespace Test.CSharp.Alpha
             var request = new CdfWriterPayloadRequest
             {
                 IntegrationId = "my-integration",
+                Version = 7,
                 Data = new[] { task },
             };
 
@@ -150,6 +151,7 @@ namespace Test.CSharp.Alpha
             var expected = JsonNode.Parse("""
                 {
                     "integrationId": "my-integration",
+                    "version": 7,
                     "data": [{
                         "taskId": "Stream data to CDF",
                         "resources": {
