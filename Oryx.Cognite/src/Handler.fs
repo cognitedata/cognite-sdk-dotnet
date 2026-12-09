@@ -186,7 +186,8 @@ module HttpHandler =
                     let requestId =
                         response.Headers
                         |> Map.toSeq
-                        |> Seq.tryFind (fun (name, _) -> String.Equals(name, "X-Request-ID", StringComparison.OrdinalIgnoreCase))
+                        |> Seq.tryFind (fun (name, _) ->
+                            String.Equals(name, "X-Request-ID", StringComparison.OrdinalIgnoreCase))
                         |> Option.map snd
 
                     match requestId with
