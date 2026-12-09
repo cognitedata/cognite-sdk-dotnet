@@ -33,6 +33,13 @@ namespace CogniteSdk
         public JsonElement Extra { get; set; }
 
         /// <summary>
+        /// Members of the error object that the SDK does not know, keyed by name, or null if there are none.
+        /// For example the per-path <c>errors</c> that the CDF writer returns when validation fails.
+        /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Set by the SDK when decoding the response")]
+        public IDictionary<string, JsonElement> AdditionalData { get; set; }
+
+        /// <summary>
         /// Request ID extracted from the response header.
         /// </summary>
         /// <value></value>
