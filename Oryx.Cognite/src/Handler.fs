@@ -182,7 +182,13 @@ module HttpHandler =
 
                 try
                     let! error = JsonSerializer.DeserializeAsync<ApiResponseError>(stream, jsonOptions)
-                    let requestId = response.Headers |> Map.tryFind "X-Request-ID"
+                    // Header names are case insensitive, and HTTP/2 sends them in lower case.
+                    let requestId =
+                        response.Headers
+                        |> Map.toSeq
+                        |> Seq.tryFind (fun (name, _) ->
+                            String.Equals(name, "X-Request-ID", StringComparison.OrdinalIgnoreCase))
+                        |> Option.map snd
 
                     match requestId with
                     | Some requestIds ->

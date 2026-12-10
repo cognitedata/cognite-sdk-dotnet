@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CogniteSdk.Types.Common;
 
 namespace CogniteSdk
@@ -39,6 +40,13 @@ namespace CogniteSdk
         /// </summary>
         public JsonElement Extra { get; set; }
 
+        /// <summary>
+        /// Members of the error object that the SDK does not know, keyed by name. Services other than the
+        /// core CDF APIs report details this way, for example the per-path <c>errors</c> of a validation failure.
+        /// </summary>
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement> AdditionalData { get; set; }
+
         /// <inheritdoc />
         public override string ToString() => Stringable.ToString(this);
     }
@@ -70,7 +78,8 @@ namespace CogniteSdk
                 Duplicated = this.Error.Duplicated,
                 Missing = this.Error.Missing,
                 RequestId = this.RequestId,
-                Extra = this.Error.Extra
+                Extra = this.Error.Extra,
+                AdditionalData = this.Error.AdditionalData
             };
 
             return exn;

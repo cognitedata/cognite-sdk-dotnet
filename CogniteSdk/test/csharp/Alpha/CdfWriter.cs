@@ -314,15 +314,53 @@ namespace Test.CSharp.Alpha
             await Assert.ThrowsAsync<ArgumentNullException>(() => client.Alpha.CdfWriter.SetupAsync(null));
         }
 
+        [Fact]
+        public async Task TestValidationErrorDetailsAndRequestIdAreKept()
+        {
+            // The CDF writer reports a 422 as { error: { code, message, errors: [{ path, reason }] } }, where
+            // errors is not a standard CDF error member. The request id arrives in lower case, as over HTTP/2.
+            var handler = new StubHandler(HttpStatusCode.UnprocessableEntity, """
+                {
+                    "error": {
+                        "code": 422,
+                        "message": "setup validation failed",
+                        "errors": [
+                            { "path": "bindings[0]", "reason": "binding names no task group" },
+                            { "path": "mappings[0].resources.CogniteTimeseries", "reason": "missing default" }
+                        ]
+                    }
+                }
+                """, ("x-request-id", "req-123"));
+            using var httpClient = new HttpClient(handler);
+            var client = Client.Builder.Create(httpClient)
+                .SetAppId("test")
+                .SetProject("project")
+                .SetTokenProvider(_ => Task.FromResult("token"))
+                .Build();
+
+            var ex = await Assert.ThrowsAsync<ResponseException>(() =>
+                client.Alpha.CdfWriter.SetupAsync(new CdfWriterSetupRequest { IntegrationId = "my-integration" }));
+
+            Assert.Equal(422, ex.Code);
+            Assert.Equal("setup validation failed", ex.Message);
+            Assert.Equal("req-123", ex.RequestId);
+            var errors = ex.AdditionalData["errors"];
+            Assert.Equal(2, errors.GetArrayLength());
+            Assert.Equal("bindings[0]", errors[0].GetProperty("path").GetString());
+            Assert.Equal("missing default", errors[1].GetProperty("reason").GetString());
+        }
+
         private sealed class StubHandler : HttpMessageHandler
         {
             private readonly HttpStatusCode _status;
             private readonly string _body;
+            private readonly (string Name, string Value)? _header;
 
-            public StubHandler(HttpStatusCode status, string body)
+            public StubHandler(HttpStatusCode status, string body, (string, string)? header = null)
             {
                 _status = status;
                 _body = body;
+                _header = header;
             }
 
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -331,6 +369,7 @@ namespace Test.CSharp.Alpha
                 {
                     Content = new StringContent(_body, Encoding.UTF8, "application/json"),
                 };
+                if (_header is { } header) response.Headers.TryAddWithoutValidation(header.Name, header.Value);
                 return Task.FromResult(response);
             }
         }
